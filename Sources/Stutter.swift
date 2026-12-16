@@ -24,6 +24,7 @@ struct Panel: View {
     @AppStorage("likes") var likes = true
     @AppStorage("fluency") var fluency = true
     @AppStorage("pace") var pace = false
+    @AppStorage("preview") var preview = false
     @AppStorage("counter") var counter = true
     var m: Metrics { coach.metrics }
 
@@ -47,6 +48,7 @@ struct Panel: View {
                 }.disabled(coach.active)
                 if coach.active { Text("Stop the session to change metrics.").foregroundStyle(.secondary) }
                 Divider()
+                Toggle("Preview recognized words", isOn: $preview)
                 Toggle("Show um + uh count in menu bar", isOn: $counter)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -66,6 +68,10 @@ struct Panel: View {
                     }
                     Text("\(m.ums) um   ·   \(m.uhs) uh   ·   \(m.words) words").monospacedDigit()
                 }.padding(14).background(.mint.opacity(0.13), in: RoundedRectangle(cornerRadius: 14))
+                if preview && !coach.preview.isEmpty {
+                    Text(coach.preview).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                }
                 if likes { row("“Like” (all uses)", "\(m.likes)") }
                 if fluency {
                     row("Repeated words", "\(m.repeats)")

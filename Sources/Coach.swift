@@ -3,6 +3,8 @@ import Speech
 import AVFoundation
 
 final class Coach: ObservableObject {
+    @Published var preview = ""
+    private var transcript = Transcript()
     @Published var settings = false
     @Published var metrics = Metrics()
     @Published var status = "Ready"
@@ -74,13 +76,14 @@ final class Coach: ObservableObject {
         self.recognizer = recognizer
         let id = UUID()
         generation = id
+        transcript = Transcript()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { close("No microphone connected."); return }
         let stream = SFSpeechAudioBufferRecognitionRequest()
         stream.requiresOnDeviceRecognition = true
         stream.shouldReportPartialResults = true
-        stream.contextualStrings = ["um", "uh", "umm", "uhh"]
+        stream.contextualStrings = ["um", "uh", "umm", "uhh", "uhm"]
         request = stream
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             stream.append(buffer)
@@ -93,16 +96,20 @@ final class Coach: ObservableObject {
             DispatchQueue.main.async {
                 guard self.generation == id else { return }
                 if let result {
-                    // Partial hypotheses replace earlier ones, so never sum their counts.
-                    var next = self.committed
-                    for part in result.bestTranscription.segments {
-                        next.append(Word(text: part.substring, start: self.offset + part.timestamp,
-                                         duration: part.duration), countLikes: self.likes, fluency: self.fluency)
+                    let words = result.bestTranscription.segments.map {
+                        Word(text: $0.substring, start: self.offset + $0.timestamp, duration: $0.duration)
                     }
-                    self.metrics = next
+                    self.transcript.update(words, at: ProcessInfo.processInfo.systemUptime)
+                    self.preview = self.transcript.preview
+                    self.metrics = self.transcript.metrics(base: self.committed, likes: self.likes, fluency: self.fluency)
                 }
                 if self.finishing && (result?.isFinal == true || failure != nil) { self.close(); return }
-                if let failure { self.close(failure.localizedDescription); return }
+                if let failure {
+                    let message = failure.localizedDescription
+                    let disabled = message.localizedCaseInsensitiveContains("dictation")
+                    self.close(disabled ? "Turn on Dictation in System Settings → Keyboard → Dictation. Siri can stay off." : message)
+                    return
+                }
                 if result?.isFinal == true {
                     self.committed = self.metrics
                     self.releaseAudio()
@@ -147,6 +154,8 @@ final class Coach: ObservableObject {
         demo = false
         active = false
         finishing = false
+        transcript = Transcript()
+        preview = ""
         error = message
     }
 }

@@ -22,6 +22,10 @@ Use the sliders button to choose metrics before starting. You can hide the
 live number mid-session. The power button quits the app.
 
 **Start session** requests microphone and speech recognition permissions.
+If macOS reports that Siri and Dictation are disabled, enable **System Settings →
+Keyboard → Dictation**. Siri can stay off. These settings are separate from
+microphone and Speech Recognition permissions.
+
 **Stop session** releases the microphone and leaves the summary visible.
 Starting another session or sample replaces that summary. There is no history.
 
@@ -29,7 +33,12 @@ Starting another session or sample replaces that summary. There is no history.
 
 - **Fillers** counts recognized um and uh variants. Apple may omit them or
   revise the live transcript. Compare a short scripted sample to your own count
-  before relying on these estimates.
+  before relying on these estimates. Enable **Preview recognized words** in the
+  sliders menu to inspect the latest words locally. Fillers omitted from the
+  transcript cannot be counted. The preview clears when you stop.
+- Word totals retain earlier phrases when recognition moves to a later time
+  window. Live corrections can still reduce counts. When timestamps are missing,
+  a shorter new phrase after a pause is inferred from callback timing.
 - **Like** counts every occurrence separately, including “I like it.”
 - **Repeats** counts adjacent identical words. **Pauses** counts gaps of at
   least two seconds between recognized segments. Both can be intentional.
