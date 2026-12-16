@@ -10,7 +10,7 @@ struct Stutter: App {
             Panel(coach: coach)
         } label: {
             if coach.active && counter {
-                Label("\(coach.metrics.fillers)", systemImage: coach.demo ? "play.circle" : "waveform.circle.fill")
+                Label("\(coach.fillers)", systemImage: coach.demo ? "play.circle" : "waveform.circle.fill")
             } else {
                 Image(systemName: coach.active ? "waveform.circle.fill" : "waveform")
             }
@@ -63,10 +63,15 @@ struct Panel: View {
                         }
                     }.font(.callout)
                     HStack(alignment: .firstTextBaseline) {
-                        Text("\(m.fillers)").font(.system(size: 44, weight: .medium, design: .rounded))
+                        Text("\(coach.fillers)").font(.system(size: 44, weight: .medium, design: .rounded))
                         Text("estimated fillers").foregroundStyle(.secondary)
                     }
-                    Text("\(m.ums) um   ·   \(m.uhs) uh   ·   \(m.words) words").monospacedDigit()
+                    if let summary = coach.acousticSummary {
+                        Text(summary).monospacedDigit()
+                        Text("Audio detector · \(m.words) transcript words").font(.caption)
+                    } else {
+                        Text("\(m.ums) um   ·   \(m.uhs) uh   ·   \(m.words) words").monospacedDigit()
+                    }
                 }.padding(14).background(.mint.opacity(0.13), in: RoundedRectangle(cornerRadius: 14))
                 if preview && !coach.preview.isEmpty {
                     Text(coach.preview).font(.callout).foregroundStyle(.secondary)
@@ -93,6 +98,9 @@ struct Panel: View {
                     Button("Try sample") { coach.begin(likes: likes, fluency: fluency, demo: true); coach.settings = false }
                 }
             }
+            #if canImport(Acoustic)
+            Link("Powered by Desert Ant Labs", destination: URL(string: "https://desertant.com")!).font(.caption)
+            #endif
             Text("On device  ·  No audio or transcripts saved")
                 .font(.caption).foregroundStyle(.secondary)
         }.padding(18).frame(width: 320).toggleStyle(.switch).controlSize(.small)

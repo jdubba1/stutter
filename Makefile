@@ -17,3 +17,17 @@ test:
 	mkdir -p build
 	$(SWIFT) Sources/Metrics.swift Tests/main.swift -o build/tests
 	build/tests
+
+.PHONY: acoustic
+acoustic:
+	mkdir -p build
+	test -d build/ant || git clone --no-checkout https://github.com/Desert-Ant-Labs/desert-ant-core.git build/ant
+	test "$$(git -C build/ant rev-parse HEAD)" = ce97b51a4b2eb2b61f76e82d3a6bd42b5e75ac5a && test -f build/ant/Package.swift || git -C build/ant checkout --detach ce97b51a4b2eb2b61f76e82d3a6bd42b5e75ac5a
+	swift run -c release Probe
+	swift build -c release --product Stutter
+	mkdir -p build/Stutter-Audio.app/Contents/MacOS
+	cp Info.plist build/Stutter-Audio.app/Contents/
+	plutil -replace LSMinimumSystemVersion -string 15.0 build/Stutter-Audio.app/Contents/Info.plist
+	cp .build/release/Stutter build/Stutter-Audio.app/Contents/MacOS/
+	codesign --force --sign - build/Stutter-Audio.app
+	codesign --verify --strict build/Stutter-Audio.app

@@ -1,8 +1,53 @@
 import SwiftUI
+#if canImport(Acoustic)
+import Acoustic
+#endif
 import Speech
 import AVFoundation
 
-final class Coach: ObservableObject {
+@MainActor final class Coach: ObservableObject {
+    @Published var acousticSummary: String?
+    @Published var acousticCount: Int?
+    var fillers: Int { acousticCount ?? metrics.fillers }
+    #if canImport(Acoustic)
+    private let detector = Detector(directory: Bundle.main.bundleURL.deletingLastPathComponent()
+        .appendingPathComponent("models").path)
+    private var feed: AsyncStream<[Float]>.Continuation?
+    private var analysis: Task<Void, Never>?
+    private var audioID = UUID()
+
+    private func startDetector(rate: Int) {
+        guard feed == nil, analysis == nil else { return }
+        guard detector.ready else {
+            error = "Audio model unavailable. Using transcript counts."
+            return
+        }
+        let id = UUID()
+        audioID = id
+        let (chunks, sink) = AsyncStream<[Float]>.makeStream(bufferingPolicy: .bufferingNewest(512))
+        feed = sink
+        acousticCount = 0
+        acousticSummary = "Analyzing audio…"
+        analysis = Task.detached { [detector, weak self] in
+            do {
+                try await detector.run(chunks, rate: rate) { [weak self] counts in
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.audioID == id else { return }
+                        self.acousticCount = counts.um + counts.uh
+                        self.acousticSummary = "≈ \(counts.um) um · \(counts.uh) uh · \(counts.uncertain) unsure"
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.audioID == id else { return }
+                    self.error = "Audio detection failed. Using transcript counts."
+                    self.acousticSummary = nil
+                    self.acousticCount = nil
+                }
+            }
+        }
+    }
+    #endif
     @Published var preview = ""
     private var transcript = Transcript()
     @Published var settings = false
@@ -28,6 +73,11 @@ final class Coach: ObservableObject {
         guard !active else { return }
         self.likes = likes
         self.fluency = fluency
+        #if canImport(Acoustic)
+        audioID = UUID()
+        #endif
+        acousticSummary = nil
+        acousticCount = nil
         self.demo = demo
         metrics = Metrics()
         committed = metrics
@@ -85,8 +135,17 @@ final class Coach: ObservableObject {
         stream.shouldReportPartialResults = true
         stream.contextualStrings = ["um", "uh", "umm", "uhh", "uhm"]
         request = stream
+        #if canImport(Acoustic)
+        startDetector(rate: Int(format.sampleRate))
+        let sink = feed
+        #endif
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             stream.append(buffer)
+            #if canImport(Acoustic)
+            if let sink, let channel = buffer.floatChannelData?[0] {
+                sink.yield(Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))))
+            }
+            #endif
         }
         tap = true
         do { try engine.start() } catch { close(error.localizedDescription); return }
@@ -132,6 +191,9 @@ final class Coach: ObservableObject {
         guard active, !finishing else { return }
         guard tap else { close(); return }
         elapsed = Int(Date().timeIntervalSince(started))
+        #if canImport(Acoustic)
+        feed?.finish()
+        #endif
         finishing = true
         status = "Finishing"
         releaseAudio()
@@ -149,6 +211,21 @@ final class Coach: ObservableObject {
         task = nil
         request = nil
         recognizer = nil
+        #if canImport(Acoustic)
+        feed?.finish()
+        feed = nil
+        if let pending = analysis {
+            analysis = nil
+            finishing = true
+            status = "Finishing"
+            let id = generation
+            Task { @MainActor in
+                await pending.value
+                if self.generation == id { self.close(message) }
+            }
+            return
+        }
+        #endif
         if demo { metrics = Metrics(); elapsed = 0 }
         status = demo ? "Ready" : "Stopped"
         demo = false
@@ -156,6 +233,6 @@ final class Coach: ObservableObject {
         finishing = false
         transcript = Transcript()
         preview = ""
-        error = message
+        if let message { error = message }
     }
 }

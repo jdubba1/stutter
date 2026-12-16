@@ -57,3 +57,33 @@ It saves only preferences. Audio and recognition results are processed in memory
 Other apps using the microphone have their own privacy settings.
 
 MIT licensed. This is a practice aid, not a clinical assessment.
+
+## Optional audio detector (experimental)
+
+The standard `make run` build above uses Apple speech recognition alone.
+For direct audio detection on macOS 15+ with Swift 6.2+, review the
+[Desert Ant Labs license](https://license.desertant.com/) first. The SDK,
+kernels and weights are separately licensed. They are not included in this
+repository or covered by Stutter's MIT license.
+
+```sh
+make acoustic
+open build/Stutter-Audio.app
+```
+
+Quit the standard app before switching. Keep the audio app alongside
+`build/models`. The build downloads the pinned SDK, dependencies and weights
+and runs the SDK's recorded hesitation through Stutter's streaming detector.
+The clip is derived from [Dvortygirl's En-us-uh](https://commons.wikimedia.org/wiki/File:En-us-uh.ogg)
+under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+The optional build is powered by [Desert Ant Labs](https://desertant.com).
+Inference uses in-memory microphone samples on the Mac. The SDK can contact
+Desert Ant for licensing with an installation identifier. Use the standard
+build if you want to avoid those requests.
+
+Look for **Audio detector** during a live session. The number updates roughly
+every three seconds and includes only audio detections labeled um or uh.
+The split is approximate. Uncertain detections are separate. Transcript
+words still drive pace, repeats, pauses and like counts. The sample button
+simulates metrics and does not test the microphone or audio model.
